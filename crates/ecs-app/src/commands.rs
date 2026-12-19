@@ -279,6 +279,7 @@ pub fn catalog() -> Vec<Info> {
         info("app.palette", "Command palette", none.clone()),
         info("app.shortcuts", "Keyboard shortcuts", none.clone()),
         info("app.about", "About", none.clone()),
+        info("app.support", "Buy me a coffee", none.clone()),
         info("app.quit", "Quit", none),
     ]
 }
@@ -483,6 +484,7 @@ pub fn from_id(id: &str, args: &Value) -> Result<Cmd, String> {
         "app.palette" => Cmd::Palette,
         "app.shortcuts" => Cmd::Shortcuts,
         "app.about" => Cmd::About,
+        "app.support" => Cmd::Support,
         "app.quit" => Cmd::Quit,
         other => return Err(format!("unknown command {other}")),
     })

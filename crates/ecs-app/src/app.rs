@@ -153,6 +153,7 @@ pub enum Cmd {
     Palette,
     Shortcuts,
     About,
+    Support,
     Quit,
     /// Open an analysis settings dialog.
     Analysis(crate::analysis_ui::Which),
@@ -1294,6 +1295,7 @@ impl App {
             }
             Cmd::Shortcuts => self.dialog = Some("shortcuts"),
             Cmd::About => self.dialog = Some("about"),
+            Cmd::Support => self.dialog = Some("support"),
             Cmd::Settings => self.dialog = Some("settings"),
             Cmd::McpStart => self.mcp_network.start(&self.settings.mcp, ctx),
             Cmd::McpStop => self.mcp_network.stop(),

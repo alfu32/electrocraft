@@ -138,6 +138,72 @@ pub fn paint_symbol(painter: &egui::Painter, rect: Rect, symbol: &str, color: Co
     }
 }
 
+const SUPPORT_URL: &str = "https://buymeacoffee.com/alfu32";
+
+/// The QR code for [`SUPPORT_URL`], decoded once and kept by the context.
+fn qr_texture(ctx: &egui::Context) -> egui::TextureHandle {
+    let id = egui::Id::unique("support-qr");
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return t;
+    }
+    let img = image::load_from_memory(include_bytes!(
+        "../../../assets/branding/buymeacoffee-qr.png"
+    ))
+    .expect("bundled QR code")
+    .to_rgba8();
+    let size = [img.width() as usize, img.height() as usize];
+    let img = egui::ColorImage::from_rgba_unmultiplied(size, &img);
+    let t = ctx.load_texture("support-qr", img, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, t.clone()));
+    t
+}
+
+/// A coffee cup in a 14×14 box: drawn, as the bundled fonts have no ☕.
+fn paint_cup(p: &egui::Painter, o: Pos2, ink: Color32) {
+    let pen = Stroke::new(1.5, ink);
+    p.rect_filled(
+        Rect::from_min_size(o + vec2(0.0, 5.0), vec2(10.0, 9.0)),
+        2.0,
+        ink,
+    );
+    p.circle_stroke(o + vec2(11.0, 8.5), 2.5, pen);
+    for x in [2.5, 6.5] {
+        p.line_segment([o + vec2(x, 0.0), o + vec2(x, 3.0)], pen);
+    }
+}
+
+/// The yellow title bar button: a cup and, when there is room, a caption.
+fn coffee_button(ui: &mut Ui, caption: bool) -> bool {
+    let ink = Color32::from_rgb(0x14, 0x14, 0x14);
+    let galley = ui
+        .painter()
+        .layout_no_wrap("Buy me a coffee".to_owned(), theme::bold(12.0), ink);
+    let w = if caption {
+        galley.size().x + 36.0
+    } else {
+        30.0
+    };
+    let (r, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
+    let fill = if resp.hovered() {
+        Color32::from_rgb(0xff, 0xea, 0x55)
+    } else {
+        Color32::from_rgb(0xff, 0xdd, 0x00)
+    };
+    let p = ui.painter();
+    p.rect_filled(r, 6.0, fill);
+    paint_cup(p, pos2(r.left() + 8.0, r.center().y - 7.0), ink);
+    if caption {
+        p.galley(
+            pos2(r.left() + 27.0, r.center().y - galley.size().y / 2.0),
+            galley,
+            ink,
+        );
+    }
+    let resp = resp.on_hover_text("Buy me a coffee");
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Buy me a coffee"));
+    resp.clicked()
+}
+
 impl App {
     /// Title bar: logo, home, File menu, quick actions, document tab, window controls.
     pub fn titlebar(&mut self, ui: &mut Ui) -> Option<Cmd> {
@@ -205,7 +271,7 @@ impl App {
                     if self.has_doc {
                         // One tab per open document; long lists shrink the captions.
                         let n = self.tabs.len().max(1);
-                        let room = (ui.available_width() - 220.0).max(120.0);
+                        let room = (ui.available_width() - 380.0).max(120.0);
                         let max_label = (room / n as f32 - 44.0).clamp(40.0, 220.0);
                         for k in 0..self.tabs.len() {
                             let (name, modified) = self.tab_info(k);
@@ -302,7 +368,12 @@ impl App {
                         if icon_button(ui, Icon::Minimize, 30.0, "", true, false) {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                         }
-                        ui.add_space(10.0);
+                        ui.add_space(8.0);
+                        // Narrow windows keep the button, without its caption.
+                        if coffee_button(ui, bar.width() >= 1000.0) {
+                            cmd = Some(Cmd::Support);
+                        }
+                        ui.add_space(8.0);
                         let galley = ui.painter().layout_no_wrap(
                             format!("v{VERSION}"),
                             theme::mono(11.0),
@@ -2274,6 +2345,7 @@ impl App {
         let mut open = true;
         let title = match which {
             "about" => "About Electrocraft",
+            "support" => "Support Electrocraft",
             "shortcuts" => "Keyboard Shortcuts",
             "settings" => "Settings",
             _ => "Problems",
@@ -2375,6 +2447,26 @@ impl App {
                     ui.add_space(6.0);
                     ui.label(RichText::new("Engine: modified nodal analysis with autodiff tapes, Newton-Raphson and trapezoidal integration. Canvas: Raylib off-screen, shown in egui (OpenGL).").color(c::TEXT_DIM).small());
                     ui.label(RichText::new("Inter and Noto Sans Mono fonts under the SIL Open Font License.").color(c::TEXT_FAINT).small());
+                }
+                "support" => {
+                    ui.set_width(300.0);
+                    ui.vertical_centered(|ui| {
+                        let (r, _) = ui.allocate_exact_size(vec2(170.0, 22.0), Sense::hover());
+                        let yellow = Color32::from_rgb(0xff, 0xdd, 0x00);
+                        paint_cup(ui.painter(), pos2(r.left() + 4.0, r.center().y - 8.0), yellow);
+                        ui.painter().text(
+                            pos2(r.left() + 26.0, r.center().y),
+                            Align2::LEFT_CENTER,
+                            "Buy Me a Coffee",
+                            theme::bold(15.0),
+                            c::TEXT,
+                        );
+                        ui.add_space(4.0);
+                        ui.add(egui::Image::new(&qr_texture(ui.ctx())).fit_to_exact_size(vec2(300.0, 300.0)));
+                        ui.add_space(6.0);
+                        ui.label("Scan the code, or open the page:");
+                        ui.add(egui::Hyperlink::from_label_and_url(SUPPORT_URL, SUPPORT_URL).open_in_new_tab(true));
+                    });
                 }
                 "shortcuts" => {
                     egui::Grid::new("keys").num_columns(2).spacing(vec2(24.0, 4.0)).show(ui, |ui| {

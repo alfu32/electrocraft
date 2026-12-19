@@ -39,7 +39,7 @@ pub enum Job {
 /// Registry commands that are not offered as tools: they open dialogs or
 /// windows, depend on the pointer, or end the application.
 fn exposed(id: &str) -> bool {
-    const HIDDEN: [&str; 26] = [
+    const HIDDEN: [&str; 27] = [
         "file.open",
         "file.save_as",
         "file.import_spice",
@@ -51,6 +51,7 @@ fn exposed(id: &str) -> bool {
         "app.palette",
         "app.shortcuts",
         "app.about",
+        "app.support",
         "app.settings",
         "app.mcp_start",
         "app.mcp_stop",

@@ -28,6 +28,10 @@ autodiff tapes. The full specification and plan, with screenshots and the
 implementation status of each phase, is in
 [ELECTROCRAFT-PLAN.SPEC.md](ELECTROCRAFT-PLAN.SPEC.md).
 
+## Support
+
+If Electrocraft is useful to you, you can [buy me a coffee](https://buymeacoffee.com/alfu32).
+
 ## Run
 
 ```sh

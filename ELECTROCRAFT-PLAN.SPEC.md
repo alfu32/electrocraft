@@ -528,7 +528,9 @@ The shell copies SolidCraft's structure and palette so the Craft apps feel like 
 | ![SolidCraft Start](docs/references/solidcraft/solidcraft-0.30.1-start.png) | ![Electrocraft Start](docs/screenshots/01-start-screen.png) |
 | ![SolidCraft Design workspace](docs/references/solidcraft/solidcraft-0.30.1-design-workspace.png) | ![Electrocraft Schematic workspace](docs/screenshots/06-led-switch-open.png) |
 
-- **Title bar** (no OS decorations; drag to move, double-click to maximize): logo and name, Home, a **File** menu, Save, Undo and Redo icons, **one tab per open document** (name, `•` when modified, close button; click to switch, middle-click or Ctrl+W to close, Ctrl+Tab for the next; the full path on hover), and `+`, a menu that opens a new schematic, a file, a recent file or a sample **in a new tab**; on the right Settings, Help, a monospace version badge and the window controls.
+- **Title bar** (no OS decorations; drag to move, double-click to maximize): logo and name, Home, a **File** menu, Save, Undo and Redo icons, **one tab per open document** (name, `•` when modified, close button; click to switch, middle-click or Ctrl+W to close, Ctrl+Tab for the next; the full path on hover), and `+`, a menu that opens a new schematic, a file, a recent file or a sample **in a new tab**; on the right Settings, Help, a monospace version badge, a yellow **Buy me a coffee** button (cup only below 1000 px) and the window controls. The button opens a popup with the author's QR code and a link to https://buymeacoffee.com/alfu32 (`app.support`; not exposed over MCP). Links open in the system browser (eframe's `links` feature).
+
+![Support popup](docs/screenshots/38-support.png)
 - **Ribbon:** a **Schematic Workspace** card on the left; tabs **Schematic, Digital, Simulate, Analyze, View**; big icon buttons over a caption with a chevron, in groups separated by dividers; a **Search commands** box with a `Ctrl K` chip on the right (command palette).
   - *Schematic:* Tools (Select, Wire, Label, Text) · Place (Resistor, Capacitor, Inductor, Ground, DC Source, Sine, Switch, LED, NPN; drawn with the real symbols) · Modify (Rotate, Mirror, Duplicate, Delete) · Component (New, Edit, Enter, Back; section 9.7).
   - *Digital:* Gates (AND, OR, NOT, NAND, NOR, XOR) · Sequential (D FF, JK FF, Counter, Shift Reg) · I/O (Toggle, Clock, Probe, BCD→7, 7-Segment, 555).
@@ -724,7 +726,9 @@ flowchart LR
   V1 --> P8[P8 Datasheet tool]
 ```
 
-**Status at 0.1.21**
+**Status at 0.1.22**
+
+Support: the title bar button and popup above (issue #3). Until 0.1.22 no link in the app opened a browser.
 
 Windows: `electrocraft.exe` and `electrocraft-datasheet.exe` are GUI-subsystem programs, so starting them (from the Start menu, the MSIX or Explorer) opens no console window. `--version`, `--help` and `--command-catalog` still print when started from a shell (the app attaches to the parent console when its standard handles are missing), and `--mcp` keeps using the pipes its client gives it. `electrocraft-cli` stays a console program.
 
