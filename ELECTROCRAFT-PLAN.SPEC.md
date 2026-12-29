@@ -726,6 +726,10 @@ flowchart LR
   V1 --> P8[P8 Datasheet tool]
 ```
 
+**Status at 0.1.23**
+
+Pinouts: every 74xx and 4000 logic IC is drawn as its real DIP package, pin 1 top left, counting down the left side and back up the right side, with the pin number beside each stub (shown when zoomed in) and the supply pins (VCC/GND, VDD/VSS; VEE on the 4051) on the symbol. The model still ignores the supply pins (the `family` parameter sets the rail), so leaving them open is fine. The numbers come from `crates/ecs-lib/src/pinouts.rs` (manufacturer datasheets cross-checked against KiCad's symbol libraries; tests check every pin of every chip is listed once). The 555 is the 8-pin DIP (1 GND, 2 TRIG, 3 OUT, 4 RST, 5 CTL, 6 THR, 7 DIS, 8 VCC) and has a working CTL pin: it sits at 2/3 VCC through the internal 5k/10k divider, the threshold comparator trips above CTL and the trigger comparator below CTL/2, so driving CTL moves both. Microcontroller symbols keep their boxed layout. Files saved before 0.1.23 that use these chips keep their wires at the old pin positions and need re-wiring.
+
 **Status at 0.1.22**
 
 Support: the title bar button and popup above (issue #3). Until 0.1.22 no link in the app opened a browser.

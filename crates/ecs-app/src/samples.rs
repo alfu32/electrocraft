@@ -259,31 +259,37 @@ fn counter(cat: &Catalog) -> Schematic {
     let mut b = start(cat);
     b.part("core.vdc", [-200.0, 40.0], 0, false, &[("V", "5")]);
     b.part("core.ground", [-200.0, 100.0], 0, false, &[]);
-    b.part("core.ne555", [0.0, 0.0], 0, false, &[]);
+    // Mirrored so the supply and timing pins face the RC network.
+    let u1 = b.part("core.ne555", [0.0, 0.0], 0, true, &[]);
     b.part("core.resistor", [-140.0, -40.0], 1, false, &[("R", "1k")]);
     b.part("core.resistor", [-140.0, 40.0], 1, false, &[("R", "10k")]);
     b.part("core.capacitor", [-140.0, 120.0], 1, false, &[("C", "1u")]);
     b.part("core.ground", [-140.0, 160.0], 0, false, &[]);
-    b.part("core.ground", [80.0, 40.0], 0, false, &[]);
+    // 10 nF on the control pin, as the datasheet recommends.
+    b.part("core.capacitor", [-100.0, 80.0], 1, false, &[("C", "10n")]);
+    b.part("core.ground", [-100.0, 160.0], 0, false, &[]);
+    b.part("core.ground", [100.0, -20.0], 0, false, &[]);
     b.part("core.counter4", [200.0, 0.0], 0, false, &[]);
     b.part("core.ground", [120.0, 20.0], 0, false, &[]);
     b.part("core.bcd7seg", [400.0, 40.0], 0, false, &[]);
     b.part("core.sevenseg", [540.0, 40.0], 0, false, &[]);
     // Supply rail and 555 timing network.
-    b.wire(&[[-200.0, 0.0], [-200.0, -80.0], [60.0, -80.0], [60.0, -20.0]]);
+    b.wire(&[[-200.0, 0.0], [-200.0, -80.0], [-140.0, -80.0]]);
     b.wire(&[[-200.0, 80.0], [-200.0, 100.0]]);
-    b.wire(&[[-60.0, 20.0], [-80.0, 20.0], [-80.0, -80.0]]);
-    b.wire(&[
-        [-60.0, -20.0],
-        [-100.0, -20.0],
-        [-100.0, 80.0],
-        [-140.0, 80.0],
-    ]);
-    b.wire(&[[-60.0, 0.0], [-100.0, 0.0]]);
-    b.wire(&[[-60.0, 40.0], [-120.0, 40.0], [-120.0, 0.0], [-140.0, 0.0]]);
-    b.wire(&[[60.0, 20.0], [80.0, 20.0], [80.0, 40.0]]);
-    // Clock into the counter; RST held low.
-    b.wire(&[[60.0, 0.0], [80.0, 0.0], [80.0, -20.0], [140.0, -20.0]]);
+    b.label([-200.0, -80.0], "vcc");
+    b.label([-140.0, 0.0], "dis");
+    b.label([-140.0, 80.0], "thr");
+    b.tie(u1, "VCC", "vcc");
+    b.tie(u1, "DIS", "dis");
+    b.tie(u1, "THR", "thr");
+    b.tie(u1, "TRIG", "thr");
+    b.tie(u1, "RST", "vcc");
+    b.wire(&[[-60.0, 40.0], [-100.0, 40.0]]);
+    b.wire(&[[-100.0, 120.0], [-100.0, 160.0]]);
+    b.wire(&[[60.0, -20.0], [100.0, -20.0]]);
+    // Clock into the counter; its reset is held low.
+    b.tie(u1, "OUT", "clk");
+    b.label([140.0, -20.0], "clk");
     b.wire(&[[140.0, 0.0], [120.0, 0.0], [120.0, 20.0]]);
     // Counter to decoder to display.
     for k in 0..4 {

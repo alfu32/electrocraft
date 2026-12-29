@@ -32,13 +32,15 @@ impl Behavior for Chip {
     }
 }
 
-/// Symbol layout for a chip: inputs on the left, outputs on the right.
+/// Symbol layout for a chip: the real DIP package, pin 1 top left.
 #[derive(Debug, Clone)]
 pub struct IcSymbol {
     pub id: String,
     pub title: String,
-    pub left: Vec<String>,
-    pub right: Vec<String>,
+    /// Number of pins of the package.
+    pub package: usize,
+    /// `(pin number, name)`; a leading `>` marks a clock input.
+    pub pins: Vec<(usize, String)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1667,6 +1669,24 @@ fn s40() -> Vec<Ic> {
 fn all() -> Vec<Ic> {
     let mut v = s74();
     v.extend(s40());
+    for c in &mut v {
+        // The supply pins exist on the package and in the symbol; the model
+        // does not read them (the family parameter sets the rail).
+        if let Some((_, _, pins)) = crate::pinouts::PINOUTS.iter().find(|p| p.0 == c.def.id) {
+            for (name, _) in *pins {
+                if !c.def.pins.iter().any(|p| p.name == *name) {
+                    c.def.pins.push(PinDef {
+                        name: (*name).into(),
+                        kind: PinKind::DigitalIn(String::new()),
+                    });
+                }
+            }
+        }
+        c.def.meta.description = c.def.meta.description.replace(
+            "Power pins are implicit.",
+            "Supply pins are drawn for wiring; the family parameter sets the rail.",
+        );
+    }
     v
 }
 
@@ -1679,14 +1699,34 @@ pub fn definitions() -> Vec<ComponentDef> {
 pub fn symbols() -> Vec<IcSymbol> {
     all()
         .into_iter()
-        .map(|c| IcSymbol {
+        .map(|c| {
+            let pinout = crate::pinouts::PINOUTS
+                .iter()
+                .find(|p| p.0 == c.def.id)
+                .unwrap_or_else(|| panic!("no pinout for {}", c.def.id));
+            (c, pinout)
+        })
+        .map(|(c, pinout)| IcSymbol {
             id: c.def.symbol.clone(),
             title: match c.series {
                 Series::S74 => format!("74x{}", c.num),
                 Series::S40 => c.num.clone(),
             },
-            left: c.left,
-            right: c.right,
+            package: pinout.1 as usize,
+            pins: pinout
+                .2
+                .iter()
+                .map(|(name, n)| {
+                    let clock = c
+                        .left
+                        .iter()
+                        .any(|l| l.trim_start_matches('>') == *name && l.starts_with('>'));
+                    (
+                        *n as usize,
+                        format!("{}{name}", if clock { ">" } else { "" }),
+                    )
+                })
+                .collect(),
         })
         .collect()
 }

@@ -267,15 +267,15 @@ fn value_text(part: &Part, def: &ComponentDef) -> String {
     ecs_units::format(param_value(part, def, main), &p.unit)
 }
 
-/// Boxed symbols for the logic ICs and microcontrollers (inputs left,
-/// outputs right; `>` marks clock inputs).
+/// Symbols for the logic ICs (real DIP pin numbers, pin 1 top left) and boxed
+/// symbols for microcontrollers (`>` marks clock inputs).
 fn register_ic_symbols() {
     use ecs_schematic::symbols;
     for s in ecs_lib::ics::symbols() {
         if !symbols::exists(&s.id) {
-            let l: Vec<&str> = s.left.iter().map(String::as_str).collect();
-            let r: Vec<&str> = s.right.iter().map(String::as_str).collect();
-            symbols::register(symbols::boxed(&s.id, &s.title, &l, &r));
+            let pins: Vec<(usize, &str)> =
+                s.pins.iter().map(|(n, name)| (*n, name.as_str())).collect();
+            symbols::register(symbols::dip(&s.id, &s.title, s.package, &pins));
         }
     }
     for (id, title, left, right) in ecs_mcu::symbols() {

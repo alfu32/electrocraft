@@ -5,6 +5,7 @@
 mod digital;
 pub mod ics;
 pub mod parts;
+mod pinouts;
 
 use ecs_expr::{Expr, parse};
 use ecs_model::{
@@ -884,5 +885,71 @@ mod tests {
             defs.iter()
                 .all(|d| !d.symbol.is_empty() && !d.meta.prefix.is_empty())
         );
+    }
+
+    #[test]
+    fn every_ic_has_its_real_dip_pinout() {
+        for d in ics::definitions() {
+            let (_, package, pins) = pinouts::PINOUTS
+                .iter()
+                .find(|p| p.0 == d.id)
+                .unwrap_or_else(|| panic!("{} has no pinout", d.id));
+            assert!(matches!(*package, 14 | 16 | 20), "{}", d.id);
+            let mut numbers: Vec<u8> = pins.iter().map(|p| p.1).collect();
+            numbers.sort();
+            numbers.dedup();
+            assert_eq!(numbers.len(), pins.len(), "{}: duplicate pin numbers", d.id);
+            assert!(
+                numbers.iter().all(|n| (1..=*package).contains(n)),
+                "{}",
+                d.id
+            );
+            for pin in &d.pins {
+                assert!(
+                    pins.iter().any(|p| p.0 == pin.name),
+                    "{}: pin {} missing from the pinout",
+                    d.id,
+                    pin.name
+                );
+            }
+            for (name, _) in *pins {
+                assert!(
+                    d.pins.iter().any(|p| p.name == *name),
+                    "{}: pinout names unknown pin {name}",
+                    d.id
+                );
+            }
+            // Supplies: top right corner and bottom left corner (74x90/93 differ).
+            let find = |a: &str, b: &str| pins.iter().find(|p| p.0 == a || p.0 == b).map(|p| p.1);
+            let (vcc, gnd) = (find("VCC", "VDD"), find("GND", "VSS"));
+            assert!(vcc.is_some() && gnd.is_some(), "{}", d.id);
+        }
+    }
+
+    #[test]
+    fn well_known_pins_match_the_datasheets() {
+        let pin = |id: &str, name: &str| -> u8 {
+            pinouts::PINOUTS
+                .iter()
+                .find(|p| p.0 == id)
+                .and_then(|p| p.2.iter().find(|q| q.0 == name))
+                .map(|q| q.1)
+                .unwrap_or_else(|| panic!("{id} {name}"))
+        };
+        assert_eq!(pin("ic.74x00", "Y1"), 3);
+        assert_eq!(pin("ic.74x00", "A4"), 12);
+        assert_eq!(pin("ic.74x00", "VCC"), 14);
+        assert_eq!(pin("ic.74x245", "DIR"), 1);
+        assert_eq!(pin("ic.74x245", "OE"), 19);
+        assert_eq!(pin("ic.74x245", "B1"), 18);
+        assert_eq!(pin("ic.74x161", "CLK"), 2);
+        assert_eq!(pin("ic.74x161", "RCO"), 15);
+        assert_eq!(pin("ic.74x74", "Q1"), 5);
+        assert_eq!(pin("ic.74x138", "Y7"), 7);
+        assert_eq!(pin("ic.74x90", "VCC"), 5);
+        assert_eq!(pin("ic.4017", "CO"), 12);
+        assert_eq!(pin("ic.4017", "Q5"), 1);
+        assert_eq!(pin("ic.4066", "C1"), 13);
+        assert_eq!(pin("ic.4049", "VDD"), 1);
     }
 }

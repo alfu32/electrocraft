@@ -706,11 +706,20 @@ fn build() -> BTreeMap<String, Symbol> {
         &["A", "B", "C", "D"],
         &["a", "b", "c", "d", "e", "f", "g"],
     ));
-    add(boxed(
+    add(dip(
         "ne555",
         "555",
-        &["TRIG", "THR", "RST", "DIS"],
-        &["VCC", "OUT", "GND"],
+        8,
+        &[
+            (1, "GND"),
+            (2, "TRIG"),
+            (3, "OUT"),
+            (4, "RST"),
+            (5, "CTL"),
+            (6, "THR"),
+            (7, "DIS"),
+            (8, "VCC"),
+        ],
     ));
     {
         let mut s = sym(
@@ -905,6 +914,33 @@ fn build() -> BTreeMap<String, Symbol> {
 /// A labelled IC box: pins on the left and right on the 20-unit grid. A pin
 /// name starting with `>` gets a clock wedge; an empty name leaves a gap.
 pub fn boxed(id: &str, title: &str, left: &[&str], right: &[&str]) -> Symbol {
+    boxed_numbered(id, title, left, right, &[], &[])
+}
+
+/// A DIP package symbol: pins `1..=n/2` run down the left side and `n` down to
+/// `n/2 + 1` up the right side, as on the real package. `pins` lists
+/// `(number, name)`; a leading `>` marks a clock pin; unlisted numbers are left
+/// empty (no connection).
+pub fn dip(id: &str, title: &str, package: usize, pins: &[(usize, &str)]) -> Symbol {
+    let half = package / 2;
+    let find = |n: usize| pins.iter().find(|p| p.0 == n).map(|p| p.1).unwrap_or("");
+    let left: Vec<&str> = (1..=half).map(find).collect();
+    let right: Vec<&str> = (0..half).map(|k| find(package - k)).collect();
+    let ln: Vec<usize> = (1..=half).collect();
+    let rn: Vec<usize> = (0..half).map(|k| package - k).collect();
+    boxed_numbered(id, title, &left, &right, &ln, &rn)
+}
+
+/// [`boxed`] with a pin number drawn beside each stub (`lnum`/`rnum` give the
+/// number of each row, empty for none).
+pub fn boxed_numbered(
+    id: &str,
+    title: &str,
+    left: &[&str],
+    right: &[&str],
+    lnum: &[usize],
+    rnum: &[usize],
+) -> Symbol {
     let rows = left.len().max(right.len()).max(1);
     let top = -((rows as f64 - 1.0) / 2.0).floor() * GRID;
     let bottom = top + (rows as f64 - 1.0) * GRID;
@@ -928,6 +964,9 @@ pub fn boxed(id: &str, title: &str, left: &[&str], right: &[&str]) -> Symbol {
         let y = top + GRID * k as f64;
         pins.push(pin(&clean(n), [-60.0, y]));
         prims.push(line([-60.0, y], [x0, y]));
+        if let Some(num) = lnum.get(k) {
+            prims.push(text([-45.0, y - 7.0], &num.to_string(), 6.5));
+        }
         if n.starts_with('>') {
             prims.push(poly(
                 &[[x0, y - 5.0], [x0 + 7.0, y], [x0, y + 5.0]],
@@ -944,9 +983,21 @@ pub fn boxed(id: &str, title: &str, left: &[&str], right: &[&str]) -> Symbol {
             continue;
         }
         let y = top + GRID * k as f64;
-        pins.push(pin(n, [60.0, y]));
+        pins.push(pin(&clean(n), [60.0, y]));
         prims.push(line([x1, y], [60.0, y]));
-        prims.push(text([x1 - 12.0, y], n, 8.0));
+        if let Some(num) = rnum.get(k) {
+            prims.push(text([45.0, y - 7.0], &num.to_string(), 6.5));
+        }
+        if n.starts_with('>') {
+            prims.push(poly(
+                &[[x1, y - 5.0], [x1 - 7.0, y], [x1, y + 5.0]],
+                false,
+                false,
+            ));
+            prims.push(text([x1 - 18.0, y], &clean(n), 8.0));
+        } else {
+            prims.push(text([x1 - 12.0, y], n, 8.0));
+        }
     }
     prims.push(text([0.0, top - 24.0], title, 9.0));
     sym(

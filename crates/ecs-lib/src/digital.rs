@@ -412,7 +412,7 @@ fn sevenseg() -> ComponentDef {
 
 fn ne555() -> ComponentDef {
     let mut d = ComponentDef::new("core.ne555", "555 timer", "Analog ICs", "U", "ne555");
-    for p in ["VCC", "GND", "TRIG", "THR", "DIS", "RST"] {
+    for p in ["VCC", "GND", "TRIG", "THR", "DIS", "RST", "CTL"] {
         d.pins.push(PinDef {
             name: p.into(),
             kind: PinKind::Analog,
@@ -426,12 +426,19 @@ fn ne555() -> ComponentDef {
         .push(ParamDef::real("tpd", 100e-9, "s", "Propagation delay").range(0.0, 1e-3));
     state(&mut d, "dis", 1.0);
     state(&mut d, "q", 0.0);
-    // Internal 3 x 5 kΩ divider, discharge transistor, high-impedance inputs.
+    // Internal 3 x 5 kΩ divider: CTL sits at 2/3 VCC unless driven from outside.
     d.branches.push(BranchDef::Current {
         name: None,
         a: "VCC".into(),
+        b: "CTL".into(),
+        i: e("V(VCC, CTL) / 5k"),
+        q: None,
+    });
+    d.branches.push(BranchDef::Current {
+        name: None,
+        a: "CTL".into(),
         b: "GND".into(),
-        i: e("V(VCC, GND) / 15k"),
+        i: e("V(CTL, GND) / 10k"),
         q: None,
     });
     d.branches.push(BranchDef::Current {
@@ -451,9 +458,9 @@ fn ne555() -> ComponentDef {
         });
     }
     d.watches
-        .push(("trig".into(), e("V(TRIG, GND) < V(VCC, GND) / 3")));
+        .push(("trig".into(), e("V(TRIG, GND) < V(CTL, GND) / 2")));
     d.watches
-        .push(("thr".into(), e("V(THR, GND) > 2 * V(VCC, GND) / 3")));
+        .push(("thr".into(), e("V(THR, GND) > V(CTL, GND)")));
     d.watches.push(("rst".into(), e("V(RST, GND) < 0.7")));
     fn update(c: &mut EventCtx<'_>) {
         let mut q = c.get("q") > 0.5;
@@ -473,7 +480,7 @@ fn ne555() -> ComponentDef {
     probe(&mut d, "Vout", "V(OUT, GND)", "V");
     describe(
         d,
-        "Behavioural CMOS 555 (7555-like output): trigger below VCC/3 sets, threshold above 2/3 VCC resets, RST below 0.7 V resets.",
+        "Behavioural CMOS 555 (7555-like output). The CTL pin (control voltage) sits at 2/3 VCC through the internal divider; the threshold comparator trips above CTL and the trigger comparator below CTL/2, so driving CTL moves both. RST below 0.7 V resets. Pin numbers follow the 8-pin DIP.",
     )
 }
 

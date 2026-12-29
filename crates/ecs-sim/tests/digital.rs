@@ -83,11 +83,11 @@ fn counter_clocked_by_555_drives_a_display_with_expected_timing() {
     n.add("RA", lib("core.resistor"), &["vcc", "dis"], &[("R", 1e3)]);
     n.add("RB", lib("core.resistor"), &["dis", "thr"], &[("R", 10e3)]);
     n.add("C1", lib("core.capacitor"), &["thr", "0"], &[("C", 100e-9)]);
-    // 555 pins: VCC GND TRIG THR DIS RST OUT
+    // 555 pins: VCC GND TRIG THR DIS RST CTL OUT
     n.add(
         "U1",
         lib("core.ne555"),
-        &["vcc", "0", "thr", "thr", "dis", "vcc", "clk"],
+        &["vcc", "0", "thr", "thr", "dis", "vcc", "ctl", "clk"],
         &[],
     );
     n.add(
@@ -209,4 +209,56 @@ fn subcircuit_flattens_and_reads_foreign_currents() {
         "{}",
         c.voltage("m").unwrap()
     );
+}
+
+/// Clock edges of a 555 astable (RA 1k, RB 10k, C 100n) over 20 ms with the
+/// control pin either left open or held at `ctl` volts.
+fn astable_rises(ctl: Option<f64>) -> f64 {
+    let mut n = Netlist::new();
+    n.add("V1", lib("core.vdc"), &["vcc", "0"], &[("V", 5.0)]);
+    if let Some(v) = ctl {
+        n.add("V2", lib("core.vdc"), &["ctl", "0"], &[("V", v)]);
+    }
+    n.add("RA", lib("core.resistor"), &["vcc", "dis"], &[("R", 1e3)]);
+    n.add("RB", lib("core.resistor"), &["dis", "thr"], &[("R", 10e3)]);
+    n.add("C1", lib("core.capacitor"), &["thr", "0"], &[("C", 100e-9)]);
+    n.add(
+        "U1",
+        lib("core.ne555"),
+        &["vcc", "0", "thr", "thr", "dis", "vcc", "ctl", "clk"],
+        &[],
+    );
+    let mut c = Circuit::compile_with(&n, Options::interactive()).unwrap();
+    c.reset().unwrap();
+    let mut rises = 0.0;
+    let mut last = c.voltage("clk").unwrap() > 2.5;
+    while c.time() < 20e-3 {
+        c.step_interactive(1e-6);
+        let now = c.voltage("clk").unwrap() > 2.5;
+        if now && !last {
+            rises += 1.0;
+        }
+        last = now;
+    }
+    rises
+}
+
+#[test]
+fn ne555_control_pin_moves_both_thresholds() {
+    let (ra, rb, cap, vcc) = (1e3_f64, 10e3_f64, 100e-9_f64, 5.0_f64);
+    // Open CTL idles at 2/3 VCC, so the classic 0.693 (RA + 2 RB) C period holds.
+    let open = astable_rises(None);
+    let classic = 20e-3 / (std::f64::consts::LN_2 * (ra + 2.0 * rb) * cap);
+    assert!((open - classic).abs() <= 2.0, "{open} vs {classic}");
+    // CTL at 4 V: thresholds 4 V and 2 V.
+    let vc = 4.0_f64;
+    let high = (ra + rb) * cap * ((vcc - vc / 2.0) / (vcc - vc)).ln();
+    let low = rb * cap * 2.0_f64.ln();
+    let expected = 20e-3 / (high + low);
+    let driven = astable_rises(Some(vc));
+    assert!(
+        (driven - expected).abs() <= 2.0,
+        "{driven} edges, expected {expected:.1}"
+    );
+    assert!(driven < open - 2.0, "a higher CTL must slow the oscillator");
 }
